@@ -1,0 +1,21 @@
+algorithm,estimate,se,outcome,weighting,algorithm_cat,type
+mlp,0.322783299374139,0.00610592340872065,Rank-rank slope,Unweighted,IPUMS MLP,Standard
+exact_conservative,0.306610223462927,0.0101598902377358,Rank-rank slope,Unweighted,ABE Exact,Conservative
+exact_standard,0.293632202129222,0.00876414075755064,Rank-rank slope,Unweighted,ABE Exact,Standard
+nysiis_conservative,0.316369755386685,0.0100896725510106,Rank-rank slope,Unweighted,ABE NYSIIS,Conservative
+nysiis_standard,0.28803603859445,0.00831212518626613,Rank-rank slope,Unweighted,ABE NYSIIS,Standard
+mlp,0.329993836468065,0.00662884776531751,Rank-rank slope,Raked,IPUMS MLP,Standard
+exact_conservative,0.310014766174746,0.0110247030752423,Rank-rank slope,Raked,ABE Exact,Conservative
+exact_standard,0.294609920493868,0.00939716821720865,Rank-rank slope,Raked,ABE Exact,Standard
+nysiis_conservative,0.319315549615234,0.0111239225937002,Rank-rank slope,Raked,ABE NYSIIS,Conservative
+nysiis_standard,0.289236193967029,0.00900976149523047,Rank-rank slope,Raked,ABE NYSIIS,Standard
+mlp,0.0407186938492185,0.000187894735221624,Upward mobility (father bottom 20% to son top 20%),Unweighted,IPUMS MLP,Standard
+exact_conservative,0.0456933029173199,0.000334503879052441,Upward mobility (father bottom 20% to son top 20%),Unweighted,ABE Exact,Conservative
+exact_standard,0.0464266398245245,0.000288338414550881,Upward mobility (father bottom 20% to son top 20%),Unweighted,ABE Exact,Standard
+nysiis_conservative,0.0453872595771737,0.000328042991925241,Upward mobility (father bottom 20% to son top 20%),Unweighted,ABE NYSIIS,Conservative
+nysiis_standard,0.0463159944269511,0.000265507660469211,Upward mobility (father bottom 20% to son top 20%),Unweighted,ABE NYSIIS,Standard
+mlp,0.0385822809034592,0.000182894202006676,Upward mobility (father bottom 20% to son top 20%),Raked,IPUMS MLP,Standard
+exact_conservative,0.0429606766478699,0.000333092041522714,Upward mobility (father bottom 20% to son top 20%),Raked,ABE Exact,Conservative
+exact_standard,0.0443249317021016,0.000284730372075921,Upward mobility (father bottom 20% to son top 20%),Raked,ABE Exact,Standard
+nysiis_conservative,0.0434457994806305,0.000329694826441041,Upward mobility (father bottom 20% to son top 20%),Raked,ABE NYSIIS,Conservative
+nysiis_standard,0.0449023351768988,0.000264488152681625,Upward mobility (father bottom 20% to son top 20%),Raked,ABE NYSIIS,Standard

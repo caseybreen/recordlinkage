@@ -1,0 +1,13 @@
+method,estimate,std.error,estimator,agreement_label
+standard,0.103835079813512,0.00238331147247232,Unadjusted,Unadjusted
+conservative,0.113052611331273,0.00279203016697736,Unadjusted,Unadjusted
+"standard, not conservative",0.0743799697048463,0.00459847325474175,Unadjusted,Unadjusted
+standard,0.118411530749595,0.00255064275233657,False-match adjusted,False-match adjusted
+conservative,0.117879571851763,0.00284429477393246,False-match adjusted,False-match adjusted
+"standard, not conservative",0.11981550743205,0.00643254509439386,False-match adjusted,False-match adjusted
+standard,0.109982637050472,0.00328866808579243,Raked + false-match adjusted,Raked + false-match adjusted
+conservative,0.107585448041912,0.00343664614576767,Raked + false-match adjusted,Raked + false-match adjusted
+"standard, not conservative",0.117071910288447,0.00759163004198253,Raked + false-match adjusted,Raked + false-match adjusted
+standard,0.0957967327218412,0.00258669611536363,Raked,Raked
+conservative,0.103178972194705,0.00309154886185162,Raked,Raked
+"standard, not conservative",0.0705128867896829,0.00494039587829332,Raked,Raked

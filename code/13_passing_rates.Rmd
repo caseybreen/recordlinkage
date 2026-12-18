@@ -61,6 +61,10 @@ quantities in Equation 6 are computed on this same sample.
 ```{r adjust-fn}
 adjust_passing_rate <- function(linked_data, birth_year_range = 1910:1920) {
 
+  # Missed-match raking weights: if the sample carries a `w` column it is used
+  # in every mean below; otherwise all records get unit weight.
+  if (!"w" %in% names(linked_data)) linked_data$w <- 1
+
   # Full linked sample (cohort-restricted)
   s_full <- linked_data %>%
     filter(byear %in% birth_year_range)
@@ -71,18 +75,18 @@ adjust_passing_rate <- function(linked_data, birth_year_range = 1910:1920) {
 
   # --- Quantities on the VALIDATION subsample ---
   f_r <- s_val %>%
-    summarize(rate = mean(middle_name_census != middle_name_numident)) %>%
+    summarize(rate = weighted.mean(middle_name_census != middle_name_numident, w)) %>%
     pull(rate)
 
   R_obs_val <- s_full %>%
-    filter(race_census == "Black") %>%
-    summarize(rate = mean(race_numident == "White", na.rm = TRUE)) %>%
+    filter(race_census == "Black", !is.na(race_numident)) %>%
+    summarize(rate = weighted.mean(race_numident == "White", w)) %>%
     pull(rate)
 
   R_false <- s_val %>%
     filter(middle_name_census != middle_name_numident,
-           race_census == "Black") %>%
-    summarize(rate = mean(race_numident == "White", na.rm = TRUE)) %>%
+           race_census == "Black", !is.na(race_numident)) %>%
+    summarize(rate = weighted.mean(race_numident == "White", w)) %>%
     pull(rate)
 
   # R_hat_true: Eq. 6 applied to the validation subsample
@@ -93,8 +97,8 @@ adjust_passing_rate <- function(linked_data, birth_year_range = 1910:1920) {
 
   # --- R' on the FULL linked sample (including records without middle initials) ---
   R_prime <- s_full %>%
-    filter(race_census == "Black") %>%
-    summarize(rate = mean(race_numident == "White", na.rm = TRUE)) %>%
+    filter(race_census == "Black", !is.na(race_numident)) %>%
+    summarize(rate = weighted.mean(race_numident == "White", w)) %>%
     pull(rate)
 
   # Eq. 7: scale R' by the adjustment factor
@@ -109,7 +113,8 @@ adjust_passing_rate <- function(linked_data, birth_year_range = 1910:1920) {
     f_r               = f_r,
     adjustment_factor = adjustment_factor,
     n_total           = nrow(s_full),
-    n_validation      = nrow(s_val)
+    n_validation      = nrow(s_val),
+    effective_n       = sum(s_full$w)^2 / sum(s_full$w^2)
   )
 }
 ```
@@ -185,11 +190,14 @@ are all recomputed on the same resampled data each iteration — preserving the
 within-sample consistency required by Equation 6.
 
 ```{r bootstrap-fn}
+## number of bootstrap replications (override with env var N_BOOT_PASSING for quick test runs)
+n_boot_passing <- as.integer(Sys.getenv("N_BOOT_PASSING", "500"))
+
 bootstrap_adjust_passing_rate <- function(linked_data,
-                                          n_boot = 500,
+                                          n_boot = n_boot_passing,
                                           birth_year_range = 1910:1920) {
 
-  pb <- progress_bar$new(
+  pb <- progress::progress_bar$new(
     total = n_boot,
     format = "Bootstrapping [:bar] :percent in :elapsed"
   )
@@ -213,9 +221,9 @@ bootstrap_adjust_passing_rate <- function(linked_data,
       adj_mean     = mean(R_true,  na.rm = TRUE),
       adj_lower_ci = quantile(R_true, 0.025, na.rm = TRUE),
       adj_upper_ci = quantile(R_true, 0.975, na.rm = TRUE),
-      obs_mean     = mean(R_obs,   na.rm = TRUE),
-      obs_lower_ci = quantile(R_obs,  0.025, na.rm = TRUE),
-      obs_upper_ci = quantile(R_obs,  0.975, na.rm = TRUE)
+      obs_mean     = mean(R_prime, na.rm = TRUE),
+      obs_lower_ci = quantile(R_prime, 0.025, na.rm = TRUE),
+      obs_upper_ci = quantile(R_prime, 0.975, na.rm = TRUE)
     )
 }
 ```
@@ -233,18 +241,86 @@ bootstrap_std_not_cons <- bootstrap_adjust_passing_rate(abe_std_not_cons) %>%
   mutate(link_method = "ABE Standard, Not Conservative")
 ```
 
+## Missed-match raking weights
+
+Population: men born 1909-1921 in the 1940 complete count (built once by
+`01_build_population_files.R`). Each linked sample is raked to the population
+margins of the homeownership paper's weighting variables (education,
+urban/rural, race, SEI, marital status, region, homeownership). Weights enter every mean in Equations 6-7
+through `adjust_passing_rate()`; the bootstrap holds the weights fixed.
+
+```{r rake-fit}
+pop_1940 <- fread(derived_path("population_1940_men_1899_1921.csv")) %>%
+  filter(birthyr %in% 1909:1921) %>%
+  mutate(byear_f = factor(birthyr))
+
+rake_fits_pass <- list(
+  standard = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_standard == 1], rake_vars_1940),
+  conservative = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_conservative == 1], rake_vars_1940),
+  std_not_cons = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_standard == 1 & pop_1940$linked_conservative == 0], rake_vars_1940))
+
+rake_summary_pass <- map_dfr(rake_fits_pass, weight_summary_row, .id = "link_method")
+rake_summary_pass
+rake_balance_pass <- weight_balance_table(pop_1940, rake_fits_pass$conservative, rake_vars_1940)
+rake_balance_pass
+rm(pop_1940); gc()
+
+fwrite(rake_summary_pass, here("out", "rake_weight_summary_passing.csv"))
+fwrite(rake_balance_pass, here("out", "rake_balance_passing.csv"))
+
+## attach weights (records outside the 1909-1921 census birth years get none and drop)
+abe_standard_w     <- abe_standard     %>% inner_join(weights_table(rake_fits_pass$standard),     by = "histid")
+abe_conservative_w <- abe_conservative %>% inner_join(weights_table(rake_fits_pass$conservative), by = "histid")
+abe_std_not_cons_w <- abe_std_not_cons %>% inner_join(weights_table(rake_fits_pass$std_not_cons), by = "histid")
+```
+
+```{r rake-point-estimates}
+bind_rows(
+  adjust_passing_rate(abe_standard_w)     %>% mutate(link_method = "ABE Standard"),
+  adjust_passing_rate(abe_conservative_w) %>% mutate(link_method = "ABE Conservative"),
+  adjust_passing_rate(abe_std_not_cons_w) %>% mutate(link_method = "ABE Standard, Not Conservative")
+)
+```
+
+```{r rake-bootstrap}
+set.seed(20260507)
+
+bootstrap_standard_w <- bootstrap_adjust_passing_rate(abe_standard_w) %>%
+  mutate(link_method = "ABE Standard")
+
+bootstrap_conservative_w <- bootstrap_adjust_passing_rate(abe_conservative_w) %>%
+  mutate(link_method = "ABE Conservative")
+
+bootstrap_std_not_cons_w <- bootstrap_adjust_passing_rate(abe_std_not_cons_w) %>%
+  mutate(link_method = "ABE Standard, Not Conservative")
+```
+
 ## Fastlink results (precomputed elsewhere using the same method)
 
 ```{r fastlink}
-fastlink <- tibble(
-  adj_mean     = 0.069609,
-  adj_lower_ci = 0.063909,
-  adj_upper_ci = 0.07539,
-  obs_mean     = 0.225058437,
-  obs_lower_ci = 0.221697057,
-  obs_upper_ci = 0.228326108,
-  link_method  = "Fastlink"
-)
+## 12_fastlink_raked_passing.R recomputes the fastlink passing estimates with and
+## without raking weights from merged_r.csv. Fall back to the precomputed
+## unweighted numbers if that file has not been produced.
+fastlink_raked_file <- derived_path("fastlink_passing_raked.csv")
+
+if (file.exists(fastlink_raked_file)) {
+  fastlink_all <- fread(fastlink_raked_file) %>% as_tibble()
+  fastlink <- fastlink_all %>% filter(weighting == "Unweighted") %>% select(-weighting)
+} else {
+  fastlink <- tibble(
+    adj_mean     = 0.069609,
+    adj_lower_ci = 0.063909,
+    adj_upper_ci = 0.07539,
+    obs_mean     = 0.225058437,
+    obs_lower_ci = 0.221697057,
+    obs_upper_ci = 0.228326108,
+    link_method  = "Fastlink"
+  )
+  fastlink_all <- fastlink %>% mutate(weighting = "Unweighted")
+}
 ```
 
 ## Combine and plot
@@ -263,18 +339,47 @@ results_long <- results %>%
     names_to  = c("type", ".value"),
     names_pattern = "(adj|obs)_(.*)"
   ) %>%
-  mutate(type = recode(type, adj = "Adjusted", obs = "Observed"))
+  mutate(type = factor(recode(type, adj = "Bias-Adjusted", obs = "Unadjusted"),
+                       levels = c("Unadjusted", "Bias-Adjusted")))
 ```
 
-```{r plot}
+## Unweighted vs raked estimates, and the paper figures (raked)
+
+```{r combine-raked}
+results_raked <- bind_rows(
+  results %>% mutate(weighting = "Unweighted"),
+  bind_rows(bootstrap_standard_w, bootstrap_conservative_w, bootstrap_std_not_cons_w,
+            fastlink_all %>% filter(weighting == "Raked") %>% select(-weighting)) %>%
+    mutate(weighting = "Raked")
+) %>%
+  mutate(weighting = factor(weighting, levels = c("Unweighted", "Raked")))
+
+fwrite(results_raked, here("out", "rake_estimates_passing.csv"))
+
+results_raked_long <- results_raked %>%
+  pivot_longer(
+    cols = -c(link_method, weighting),
+    names_to  = c("type", ".value"),
+    names_pattern = "(adj|obs)_(.*)"
+  ) %>%
+  mutate(type = factor(recode(type, adj = "Bias-Adjusted", obs = "Unadjusted"),
+                       levels = c("Unadjusted", "Bias-Adjusted")))
+
+## Paper figures: raked estimates only. The unweighted estimates stay in
+## out/rake_estimates_passing.csv.
+raked_long <- results_raked_long %>% filter(weighting == "Raked")
+
+## Lancet palette colours used in the paper figure (blue = adjusted, red = unadjusted)
+passing_colors <- c("Unadjusted" = "#ED0000FF", "Bias-Adjusted" = "#00468BFF")
+
 # Reference line: average adjusted rate across the two methods shown in the main figure
-mean_adj <- results_long %>%
+mean_adj <- raked_long %>%
   filter(link_method %in% c("ABE Conservative", "Fastlink"),
-         type == "Adjusted") %>%
+         type == "Bias-Adjusted") %>%
   summarize(m = mean(mean)) %>%
   pull(m)
 
-passing_fig <- results_long %>%
+passing_fig <- raked_long %>%
   filter(link_method %in% c("ABE Conservative", "Fastlink")) %>%
   ggplot(aes(x = link_method, y = mean, ymin = lower_ci, ymax = upper_ci,
              color = type)) +
@@ -284,21 +389,18 @@ passing_fig <- results_long %>%
   ylim(0, 0.25) +
   cowplot::theme_cowplot() +
   theme(legend.position = "bottom", legend.title = element_blank()) +
-  ggsci::scale_color_lancet()
+  scale_color_manual(values = passing_colors)
 
 ggsave(
   plot = passing_fig,
-  filename = here("figures", "07_passing_fig.png"),
+  filename = here("figures", "fig7_passing_numident_fig.png"),
   bg = "white", height = 4.5, width = 9
 )
 
 passing_fig
-```
 
-## Optional: appendix figure with all four samples
-
-```{r plot-all}
-passing_fig_all <- results_long %>%
+## Appendix figure with all four samples
+passing_fig_all <- raked_long %>%
   ggplot(aes(x = link_method, y = mean, ymin = lower_ci, ymax = upper_ci,
              color = type)) +
   geom_pointrange(position = position_dodge(width = 0.4), size = 1) +
@@ -309,11 +411,11 @@ passing_fig_all <- results_long %>%
   theme(legend.position = "bottom",
         legend.title = element_blank(),
         axis.text.x  = element_text(angle = 15, hjust = 1)) +
-  ggsci::scale_color_lancet()
+  scale_color_manual(values = passing_colors)
 
 ggsave(
   plot = passing_fig_all,
-  filename = here("figures", "07_passing_fig_all_methods.png"),
+  filename = here("figures", "fig7_passing_numident_fig_all_methods.png"),
   bg = "white", height = 4.5, width = 10
 )
 

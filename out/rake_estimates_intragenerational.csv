@@ -1,0 +1,21 @@
+algorithm,estimate,se,outcome,weighting,algorithm_cat,type
+mlp,0.445626863557449,0.00191667136179047,Rank-rank slope,Unweighted,IPUMS MLP,Standard
+exact_conservative,0.435645471401044,0.00306424297553009,Rank-rank slope,Unweighted,ABE Exact,Conservative
+exact_standard,0.394552224880166,0.00259245991657961,Rank-rank slope,Unweighted,ABE Exact,Standard
+nysiis_conservative,0.43208822526254,0.00309072169944923,Rank-rank slope,Unweighted,ABE NYSIIS,Conservative
+nysiis_standard,0.37986677806795,0.00245683448092773,Rank-rank slope,Unweighted,ABE NYSIIS,Standard
+mlp,0.45226291322323,0.00236215820207083,Rank-rank slope,Raked,IPUMS MLP,Standard
+exact_conservative,0.439011273799787,0.00391455220314185,Rank-rank slope,Raked,ABE Exact,Conservative
+exact_standard,0.390471765256745,0.00309989002514079,Rank-rank slope,Raked,ABE Exact,Standard
+nysiis_conservative,0.437315351445232,0.00373665135922547,Rank-rank slope,Raked,ABE NYSIIS,Conservative
+nysiis_standard,0.37892432286622,0.00283409012514142,Rank-rank slope,Raked,ABE NYSIIS,Standard
+mlp,0.0195991546799373,0.000572255873402767,Upward mobility (bottom 20% to top 20%),Unweighted,IPUMS MLP,Standard
+exact_conservative,0.0240401549841494,0.00101638188621532,Upward mobility (bottom 20% to top 20%),Unweighted,ABE Exact,Conservative
+exact_standard,0.0277266940161267,0.000873331717301206,Upward mobility (bottom 20% to top 20%),Unweighted,ABE Exact,Standard
+nysiis_conservative,0.0225453286598295,0.000976530972521515,Upward mobility (bottom 20% to top 20%),Unweighted,ABE NYSIIS,Conservative
+nysiis_standard,0.0270302255674691,0.000788980541581939,Upward mobility (bottom 20% to top 20%),Unweighted,ABE NYSIIS,Standard
+mlp,0.018830564298039,0.000657898157426958,Upward mobility (bottom 20% to top 20%),Raked,IPUMS MLP,Standard
+exact_conservative,0.0230899083342505,0.00119930181000426,Upward mobility (bottom 20% to top 20%),Raked,ABE Exact,Conservative
+exact_standard,0.027136474255976,0.000963973942456532,Upward mobility (bottom 20% to top 20%),Raked,ABE Exact,Standard
+nysiis_conservative,0.0216674482778274,0.00109591188824272,Upward mobility (bottom 20% to top 20%),Raked,ABE NYSIIS,Conservative
+nysiis_standard,0.0262913825916484,0.000825900443721007,Upward mobility (bottom 20% to top 20%),Raked,ABE NYSIIS,Standard

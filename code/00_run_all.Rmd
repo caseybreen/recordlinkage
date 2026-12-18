@@ -1,0 +1,57 @@
+---
+title: "Run all scripts"
+author: Casey Breen and Won-tak Joo
+---
+
+## Summary
+
+This script runs all code to replicate the figures in the paper. The scripts
+are numbered in the order they should be run. Scripts that need restricted
+data or run for hours are skipped here and should be run individually; see
+the README for details.
+
+```{r}
+## library packages
+# install.packages("here")
+library(here)
+source(here("code", "helpers.R"))
+
+## all numbered scripts except this one
+all_files <- list.files(here("code"), pattern = "^[0-9]{2}_.*\\.(R|Rmd)$")
+all_files <- all_files[all_files != "00_run_all.Rmd"]
+
+## Skipped by default:
+##  01  builds population extracts from the complete-count census (28 min, restricted data)
+##  06-09  FastLink linkage of the 1940 Census to the Numident (days; restricted data)
+##  14-15  simulations (several hours)
+skip <- c("01_build_population_files.R",
+          "06_fastlink_split_census.R", "07_fastlink_clean_names.R",
+          "08_fastlink_prepare_numident.R", "09_fastlink_linkage.R",
+          "14_simulation_regression.R", "15_simulation_transition_rate.R")
+run_files <- all_files[!all_files %in% skip]
+
+## set seed for reproducibility
+set.seed(1)
+
+## write output
+con <- file(here("code", "run_all.log"))
+sink(con, append = TRUE, split = TRUE)
+sink(con, append = TRUE, type = "message")
+
+for (cur_file in run_files) {
+  cat("================================\n")
+  cat("Running ", cur_file, "\n")
+  t0 <- Sys.time()
+  source(here("code", "helpers.R"))
+  if (grepl("\\.Rmd$", cur_file)) {
+    source_rmd(here("code", cur_file))
+  } else {
+    source(here("code", cur_file))
+  }
+  cat("Finished with ", cur_file, ", time: ",
+      round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1), " min\n", sep = "")
+  cat("================================\n")
+}
+sink()
+sink()
+```

@@ -1,0 +1,257 @@
+---
+title: "Education with middle initial (linkinfer-adjusted)"
+author: Casey Breen
+---
+
+Summary: Reproduces the education-longevity middle initial validation analysis
+from `archive/03_education_middle_initial.Rmd`, and additionally applies the
+`linkinfer::adjust_estimate()` false-match correction (Breen and Joo 2026) to
+the pooled ("standard") sample, using middle-initial agreement as the
+validation variable.
+
+
+```{r}
+## library packages
+library(here)
+source(here("code", "helpers.R"))  # loads linkinfer and defines path helpers
+```
+
+```{r}
+numident <- vroom(here("data", "censoc_numident_w_initials.csv"), col_select = c("HISTID", "middle_A", "middle_B", "race_first", "byear", "INCWAGE", "death_age", "SEX", "EDUC", "RACE", "RELATE", "MARST", "SEI", "link_abe_exact_conservative"), progress = T) %>%
+  janitor::clean_names()
+```
+
+
+```{r}
+## Select First letter of middle name (census)
+numident$middle_name_census <- get_first_letter_lower(numident$middle_a)
+numident$middle_name_numident <- get_first_letter_lower(numident$middle_b)
+```
+
+
+```{r}
+censoc_numident_middle <- numident %>%
+  filter(sex == 1) %>%
+  filter(!is.na(middle_name_census) & !is.na(middle_name_numident))
+
+
+censoc_numident_middle <- censoc_numident_middle %>%
+  mutate(agreement = case_when(
+    middle_name_census == middle_name_numident ~ 1,
+    TRUE ~ 0))
+
+censoc_numident_middle <- censoc_numident_middle %>%
+  recode_education(educ_var = 'educ')
+```
+
+
+
+```{r}
+censoc_numident_middle
+```
+
+
+
+
+```{r}
+standard <- censoc_numident_middle %>%
+  filter(byear %in% 1900:1920)
+
+conservative <- censoc_numident_middle %>%
+  filter(link_abe_exact_conservative == 1) %>%
+  filter(byear %in% 1900:1920)
+
+standard_not_conservative <- censoc_numident_middle %>%
+  filter(link_abe_exact_conservative == 0) %>%
+  filter(byear %in% 1900:1920)
+
+education_standard <- standard %>%
+  group_by(agreement) %>%
+  do(fitHour = tidy(lm(death_age ~ educ_yrs + as.factor(byear), data = .))) %>%
+  unnest(fitHour) %>%
+  mutate(method = "standard")
+
+education_conservative <- conservative %>%
+  group_by(agreement) %>%
+  do(fitHour = tidy(lm(death_age ~ educ_yrs + as.factor(byear), data = .))) %>%
+  unnest(fitHour) %>%
+  mutate(method = "conservative")
+
+education_standard_conservative <- standard_not_conservative %>%
+  group_by(agreement) %>%
+  do(fitHour = tidy(lm(death_age ~ educ_yrs + as.factor(byear), data = .))) %>%
+  unnest(fitHour) %>%
+  mutate(method = "standard, not conservative")
+
+education_pooled_standard <- tidy(lm(death_age ~ educ_yrs + as.factor(byear), standard)) %>%
+  mutate(method = "standard")
+
+education_pooled_conservative <- tidy(lm(death_age ~ educ_yrs + as.factor(byear), conservative)) %>%
+  mutate(method = "conservative")
+
+education_pooled_standard_noconservative <- tidy(lm(death_age ~ educ_yrs + as.factor(byear), standard_not_conservative)) %>%
+  mutate(method = "standard, not conservative")
+```
+
+## linkinfer adjustment (pooled samples)
+
+Apply the `linkinfer::adjust_estimate()` false-match correction to each of the
+three pooled samples (standard, conservative, standard-not-conservative). The
+middle-initial `agreement` indicator plays the role of the out-of-model
+validation variable (the same role `middle_initial_match` plays in the
+`linkinfer` vignette): `agreement == 1` marks records we treat as true
+matches, `agreement == 0` marks likely false matches.
+
+Missed matches are handled with raking weights that align the linked sample
+to the 1940 complete count (men born 1899-1921; built once by
+`01_build_population_files.R`) on the homeownership paper's weighting
+variables (education, urban/rural, race, SEI, marital status, region,
+homeownership).
+`fit_linkage_weights()` (helpers.R) is a thin wrapper around
+`linkinfer::weight_rake()`, and `adjust_estimate()` then carries the weights
+through the false-match correction, so the final estimate corrects for both
+error types jointly.
+Bootstrap SEs use `n_boot = 50`, a reasonable compromise given that each
+replication refits three `lm()` models on samples with several hundred
+thousand rows (the bootstrap holds the weights fixed).
+
+```{r rake-fit}
+## ---- Missed-match raking weights --------------------------------
+pop_1940 <- fread(derived_path("population_1940_men_1899_1921.csv")) %>%
+  mutate(byear_f = factor(birthyr))
+
+rake_fits_educ <- list(
+  standard = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_standard == 1], rake_vars_1940),
+  conservative = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_conservative == 1], rake_vars_1940),
+  standard_not_conservative = fit_linkage_weights(
+    pop_1940, pop_1940$histid[pop_1940$linked_standard == 1 & pop_1940$linked_conservative == 0], rake_vars_1940))
+
+rake_summary_educ <- map_dfr(rake_fits_educ, weight_summary_row, .id = "method")
+rake_summary_educ
+rake_balance_educ <- weight_balance_table(pop_1940, rake_fits_educ$standard, rake_vars_1940)
+rake_balance_educ
+rm(pop_1940); gc()
+
+## attach weights to the three analysis samples
+attach_weights <- function(data, fit) {
+  out <- data %>% inner_join(weights_table(fit), by = "histid")
+  message(nrow(data) - nrow(out), " of ", nrow(data),
+          " records had no weight (census birth year outside 1899-1921) and were dropped")
+  out
+}
+standard <- attach_weights(standard, rake_fits_educ$standard)
+conservative <- attach_weights(conservative, rake_fits_educ$conservative)
+standard_not_conservative <- attach_weights(standard_not_conservative, rake_fits_educ$standard_not_conservative)
+
+fwrite(rake_summary_educ, here("out", "rake_weight_summary_education.csv"))
+fwrite(rake_balance_educ, here("out", "rake_balance_education.csv"))
+```
+
+```{r}
+model_form <- death_age ~ educ_yrs + as.factor(byear)
+
+## fit = NULL -> unit weights (false-match correction only);
+## fit = a raking fit -> weights carried through the false-match correction
+adjust_pooled_method <- function(data, fit = NULL, n_boot = 50) {
+  weight_result <- if (is.null(fit)) {
+    u <- list(weights = rep(1, nrow(data))); class(u) <- "linkinfer_rake"; u
+  } else weights_for_rows(data, fit)
+
+  adjust_estimate(
+    weight_result = weight_result,
+    linked_data = data,
+    population_data = data,
+    outcome = NULL,
+    validation_var = "agreement",
+    model_formula = model_form,
+    extract_estimate = function(fit) coef(fit)["educ_yrs"],
+    n_boot = n_boot
+  )
+}
+
+## false-match correction only
+adjust_standard <- adjust_pooled_method(standard)
+adjust_conservative <- adjust_pooled_method(conservative)
+adjust_standard_not_conservative <- adjust_pooled_method(standard_not_conservative)
+
+## Raking + false-match correction
+adjust_standard_w <- adjust_pooled_method(standard, rake_fits_educ$standard)
+adjust_conservative_w <- adjust_pooled_method(conservative, rake_fits_educ$conservative)
+adjust_standard_not_conservative_w <- adjust_pooled_method(standard_not_conservative, rake_fits_educ$standard_not_conservative)
+
+## Raking only (weighted OLS, HC1 robust SE)
+raked_only <- function(data) {
+  m <- lm(model_form, data = data, weights = w)
+  tibble(estimate = coef(m)[["educ_yrs"]],
+         std.error = sqrt(sandwich::vcovHC(m, type = "HC1")["educ_yrs", "educ_yrs"]))
+}
+
+adjust_standard
+adjust_conservative
+adjust_standard_not_conservative
+
+methods <- c("standard", "conservative", "standard, not conservative")
+
+pooled_adjusted <- bind_rows(
+  tibble(method = methods,
+         estimate = c(adjust_standard$aestimate, adjust_conservative$aestimate, adjust_standard_not_conservative$aestimate),
+         std.error = c(adjust_standard$se_adj, adjust_conservative$se_adj, adjust_standard_not_conservative$se_adj),
+         estimator = "False-match adjusted"),
+  tibble(method = methods,
+         estimate = c(adjust_standard_w$aestimate, adjust_conservative_w$aestimate, adjust_standard_not_conservative_w$aestimate),
+         std.error = c(adjust_standard_w$se_adj, adjust_conservative_w$se_adj, adjust_standard_not_conservative_w$se_adj),
+         estimator = "Raked + false-match adjusted"),
+  bind_rows(raked_only(standard) %>% mutate(method = "standard"),
+            raked_only(conservative) %>% mutate(method = "conservative"),
+            raked_only(standard_not_conservative) %>% mutate(method = "standard, not conservative")) %>%
+    mutate(estimator = "Raked"))
+pooled_adjusted
+```
+
+
+```{r}
+estimator_levels <- c("Unadjusted", "Raked", "False-match adjusted", "Raked + false-match adjusted")
+
+plot_data <- education_pooled_standard %>%
+  bind_rows(education_pooled_conservative) %>%
+  bind_rows(education_pooled_standard_noconservative) %>%
+  filter(term == "educ_yrs") %>%
+  mutate(estimator = "Unadjusted") %>%
+  select(method, estimate, std.error, estimator) %>%
+  bind_rows(pooled_adjusted %>% select(method, estimate, std.error, estimator)) %>%
+  mutate(agreement_label = factor(estimator, levels = estimator_levels))
+
+fwrite(plot_data, here("out", "rake_estimates_education.csv"))
+
+## The figure shows the raked estimates only, before and after the false-match
+## correction, with the paper's labels, colors and shapes. The unweighted
+## estimates stay in the CSV above.
+figure_labels <- c("Raked" = "Unadjusted", "Raked + false-match adjusted" = "Bias-Adjusted")
+color_values <- c("Unadjusted" = cud[3], "Bias-Adjusted" = cud[4])
+shape_values <- c("Unadjusted" = 23, "Bias-Adjusted" = 24)
+
+association_between_educ_and_longevity <- plot_data %>%
+  filter(estimator %in% names(figure_labels)) %>%
+  mutate(agreement_label = factor(figure_labels[estimator], levels = names(color_values))) %>%
+  ggplot(aes(x = method,
+             y = estimate,
+             ymin = estimate - 1.96 * std.error,
+             ymax = estimate + 1.96*std.error,
+             color = agreement_label,
+             shape = agreement_label)) +
+  geom_pointrange(position = position_dodge(0.3), fill = "white", size = 1) +
+  scale_color_manual(values = color_values) +
+  scale_shape_manual(values = shape_values) +
+  cowplot::theme_cowplot() +
+  theme(legend.position = "bottom", legend.title = element_blank()) +
+  ylim(0, 0.15) +
+  labs(x = "Match Method",
+       y = "Regression coefficient")
+
+association_between_educ_and_longevity
+
+## save plot
+ggsave(association_between_educ_and_longevity, filename = here("figures", "fig6_education_longevity_linkinfer_adjusted.png"), bg = "white", height = 4, width = 8)
+```

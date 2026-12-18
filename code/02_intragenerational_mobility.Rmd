@@ -1,0 +1,286 @@
+---
+title: "Intragenerational Mobility"
+author: Casey Breen
+---
+
+Summary: Investigate how choice of record linkage algorithm affects research results 
+
+```{r}
+## library packages 
+library(here)
+source(here("code", "helpers.R"))
+```
+
+```{r}
+## occupation crosswalk (1950occ -> microclasses)
+occupation_crosswalk <- fread(here("data", "occ1950_mc_xwalk_70.csv"))
+
+## occ rank 
+occ_classes <- fread(here("data", "ipums_data_occ_rank.csv"))
+
+## occ classes 
+occ_rank_1920 <- occ_classes[cohort == 1920, .(microocc, prank_1920 = prank)]
+occ_rank_1940 <- occ_classes[cohort == 1940, .(microocc, prank_1940 = prank)]
+
+## rank occupation classes 
+occ_rank_1920 <- occ_rank_1920 %>% left_join(occupation_crosswalk %>% select(microocc, occ1950, occ1950_label))
+occ_rank_1940 <- occ_rank_1940 %>% left_join(occupation_crosswalk %>% select(microocc, occ1950, occ1950_label))
+```
+
+```{r}
+## read in census data 
+census_1920 <- fread(data_path("ipums", "1920", "P.tsv"), select = c("SEX", "AGE", "HISTID", "OCC1950")) %>% 
+  janitor::clean_names() %>% 
+  filter(sex == 1) %>% 
+  rename_all(~ paste(., "1920", sep = "_")) %>% 
+  filter(age_1920 == 25)
+
+census_1940 <- fread(data_path("ipums", "1940", "P.tsv"), select = c("SEX", "AGE", "HISTID", "OCC1950")) %>% 
+  janitor::clean_names() %>% 
+  filter(sex == 1) %>% 
+  rename_all(~ paste(., "1940", sep = "_")) %>% 
+  filter(age_1940 == 45)
+```
+
+
+
+```{r}
+## mlp crosswalk 
+mlp <- fread(data_path("crosswalks", "mlp_census_crosswalk_v2_0.csv"), select = c("histid_1940", "histid_1920")) %>%
+  filter(histid_1940 != "" & histid_1920 != "")
+
+## abe crosswalk 
+abe <- fread(data_path("crosswalks", "clp_1920_1940_xwalk", "crosswalk_1920_1940.csv"))
+```
+
+
+```{r}
+linked_data_mlp <- census_1920 %>% 
+  inner_join(mlp, by = "histid_1920") %>% 
+  inner_join(census_1940, by = "histid_1940")
+
+linked_data_abe <- census_1920 %>% 
+  inner_join(abe, by = "histid_1920") %>% 
+  inner_join(census_1940, by = "histid_1940")
+```
+
+
+```{r}
+## linked data abe 
+linked_data_abe <- linked_data_abe %>% 
+  left_join(occ_rank_1920, by = c("occ1950_1920" = "occ1950")) %>% 
+  left_join(occ_rank_1940, by = c("occ1950_1940" = "occ1950"))
+
+linked_data_mlp <- linked_data_mlp %>% 
+  left_join(occ_rank_1920, by = c("occ1950_1920" = "occ1950")) %>% 
+  left_join(occ_rank_1940, by = c("occ1950_1940" = "occ1950"))
+```
+
+
+```{r}
+## ---- regression slopes ----------------------------------------
+get_slope <- function(df) {
+  m <- lm(prank_1940 ~ prank_1920, data = df)
+  tibble(
+    slope = coef(m)[["prank_1920"]],
+    se    = summary(m)$coefficients["prank_1920", "Std. Error"],
+    n     = nobs(m)
+  )
+}
+
+mlp_reg <- get_slope(linked_data_mlp) %>% mutate(variant = "mlp")
+
+abe_reg <- tibble(
+  variant = c("exact_conservative", "exact_standard", "nysiis_conservative", "nysiis_standard")
+) %>%
+  mutate(stats = list(
+    get_slope(linked_data_abe %>% filter(abe_exact_conservative  == 1)),
+    get_slope(linked_data_abe %>% filter(abe_exact_standard      == 1)),
+    get_slope(linked_data_abe %>% filter(abe_nysiis_conservative == 1)),
+    get_slope(linked_data_abe %>% filter(abe_nysiis_standard     == 1))
+  )) %>%
+  unnest(stats)
+
+intragenerational_mobility <- bind_rows(mlp_reg, abe_reg) %>% 
+  mutate(algorithm = variant)
+
+
+
+```
+
+```{r}
+## ---- Bottom-10 -> Top-10 transition rate ----------------------------------
+## NB: thresholds assume pranks on 0-1 scale. If yours are 0-100, use 10 and 90.
+LOW  <- 20
+HIGH <- 80
+
+get_q1q10 <- function(df) {
+  df <- df %>% filter(!is.na(prank_1920), !is.na(prank_1940))
+  bottom <- df %>% filter(prank_1920 < LOW)
+  n_bottom <- nrow(bottom)
+  n_made_it <- sum(bottom$prank_1940 > HIGH)
+  
+  ## binomial CI for the conditional rate
+  ci <- if (n_bottom > 0) binom.test(n_made_it, n_bottom)$conf.int else c(NA, NA)
+  
+  tibble(
+    n_total      = nrow(df),
+    n_bottom     = n_bottom,
+    n_q1_to_q10  = n_made_it,
+    rate         = n_made_it / n_bottom,
+    rate_lo      = ci[1],
+    rate_hi      = ci[2],
+    se           = sqrt(rate * (1 - rate) / n_bottom)
+  )
+}
+
+mlp_q <- get_q1q10(linked_data_mlp) %>% mutate(variant = "mlp")
+
+abe_q <- tibble(
+  variant = c("exact_conservative", "exact_standard", "nysiis_conservative", "nysiis_standard")
+) %>%
+  mutate(stats = list(
+    get_q1q10(linked_data_abe %>% filter(abe_exact_conservative  == 1)),
+    get_q1q10(linked_data_abe %>% filter(abe_exact_standard      == 1)),
+    get_q1q10(linked_data_abe %>% filter(abe_nysiis_conservative == 1)),
+    get_q1q10(linked_data_abe %>% filter(abe_nysiis_standard     == 1))
+  )) %>%
+  unnest(stats)
+
+q1_to_q10 <- bind_rows(mlp_q, abe_q) %>% mutate(algorithm = variant)
+q1_to_q10
+
+
+```
+
+
+
+
+## Missed-match raking weights
+
+Population: men aged 25 in the 1920 complete count (built once by
+`01_build_population_files.R`). The linked sample is raked to the population
+margins of the weighting variables of the homeownership paper (Breen 2024):
+education, urban/rural, race, SEI, marital status, region, homeownership.
+1920 has no education variable, so literacy stands in, and nativity is added.
+Weights are raked separately for every linkage variant because each defines
+its own linked sample. `fit_linkage_weights()` (helpers.R) is a thin wrapper
+around `linkinfer::weight_rake()`.
+
+```{r rake-fit}
+pop_1920 <- fread(derived_path("population_1920_men_age25.csv"))
+
+abe_variants <- c("exact_conservative", "exact_standard", "nysiis_conservative", "nysiis_standard")
+linked_ids <- c(
+  list(mlp = linked_data_mlp$histid_1920),
+  set_names(map(abe_variants, ~ linked_data_abe %>%
+                  filter(.data[[paste0("abe_", .x)]] == 1) %>% pull(histid_1920)), abe_variants))
+
+rake_fits <- map(linked_ids, ~ fit_linkage_weights(pop_1920, .x, rake_vars_1920_men, id = "histid"))
+
+rake_summary_intra <- map_dfr(rake_fits, weight_summary_row, .id = "algorithm")
+rake_summary_intra
+rake_balance_intra <- weight_balance_table(pop_1920, rake_fits$exact_standard, rake_vars_1920_men)
+rake_balance_intra
+```
+
+```{r rake-estimates}
+## attach weights: one weighted analysis file per variant
+weighted_variant <- function(variant) {
+  df <- if (variant == "mlp") linked_data_mlp else
+    linked_data_abe %>% filter(.data[[paste0("abe_", variant)]] == 1)
+  df %>% inner_join(weights_table(rake_fits[[variant]]) %>% rename(histid_1920 = histid),
+                    by = "histid_1920")
+}
+linked_weighted <- set_names(map(names(linked_ids), weighted_variant), names(linked_ids))
+
+intra_raked <- bind_rows(
+  intragenerational_mobility %>%
+    transmute(algorithm, estimate = slope, se, outcome = "Rank-rank slope", weighting = "Unweighted"),
+  map_dfr(linked_weighted, get_slope_w, .id = "algorithm") %>%
+    transmute(algorithm, estimate = slope, se, outcome = "Rank-rank slope", weighting = "Raked"),
+  q1_to_q10 %>%
+    transmute(algorithm, estimate = rate, se, outcome = "Upward mobility (bottom 20% to top 20%)", weighting = "Unweighted"),
+  map_dfr(linked_weighted, get_q1q10_w, .id = "algorithm") %>%
+    transmute(algorithm, estimate = rate, se, outcome = "Upward mobility (bottom 20% to top 20%)", weighting = "Raked")) %>%
+  label_algorithms()
+intra_raked
+
+fwrite(intra_raked, here("out", "rake_estimates_intragenerational.csv"))
+fwrite(rake_summary_intra, here("out", "rake_weight_summary_intragenerational.csv"))
+fwrite(rake_balance_intra, here("out", "rake_balance_intragenerational.csv"))
+
+```
+
+## Paper figure (raked estimates)
+
+The figure keeps its original design but plots the raked estimates. The
+unweighted estimates stay in `out/rake_estimates_intragenerational.csv`.
+
+```{r paper-figure}
+intragenerational_mobility_raked <- map_dfr(linked_weighted, get_slope_w, .id = "algorithm")
+q1_to_q10_raked <- map_dfr(linked_weighted, get_q1q10_w, .id = "algorithm")
+
+social_mobility_rank_rank <- intragenerational_mobility_raked %>% 
+mutate(algorithm_cat = case_when(
+    algorithm == "exact_conservative" ~ "ABE Exact",
+    algorithm == "exact_standard" ~ "ABE Exact", 
+    algorithm == "nysiis_conservative" ~ "ABE NYSIIS", 
+    algorithm == "nysiis_standard" ~ "ABE NYSIIS", 
+    algorithm == "mlp" ~ "IPUMS MLP"
+  )) %>% 
+   mutate(type = case_when(
+    algorithm == "exact_conservative" ~ "Conservative variant",
+    algorithm == "exact_standard" ~ "Standard variant", 
+    algorithm == "nysiis_conservative" ~ "Conservative variant", 
+    algorithm == "nysiis_standard" ~ "Standard variant", 
+    algorithm == "mlp" ~ "IPUMS MLP"
+  )) %>% 
+  ggplot(aes(x = reorder(algorithm_cat, -slope), color = type, shape = type, y = slope, ymin = slope - 1.96*se, ymax = slope + 1.96*se)) + 
+  geom_pointrange(fill = "white", size = 1, position = position_dodge2(0.2)) + 
+  theme_cowplot() + 
+  labs(x = "Algorithm",
+       y = "Rank-Rank Slope",
+       title = "Intragenerational Mobility: Rank-Rank Slope") + 
+  scale_shape_manual(values = linkage_type_shapes, breaks = names(linkage_type_shapes)) + 
+  scale_color_manual(values = linkage_type_colors, breaks = names(linkage_type_colors)) +
+  annotate("text", x = 1.3, y = .41, label = "Mean", vjust = -1, color = "grey") +
+  theme(legend.position = "bottom", legend.title = element_blank(), legend.text = element_text(size = 11)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, .5)) + 
+  geom_hline(aes(yintercept = mean(slope)), color = "grey", linetype = "dashed")
+
+rags_to_riches_intra <- q1_to_q10_raked %>% 
+  mutate(algorithm_cat = case_when(
+    algorithm == "exact_conservative"  ~ "ABE Exact",
+    algorithm == "exact_standard"      ~ "ABE Exact", 
+    algorithm == "nysiis_conservative" ~ "ABE NYSIIS", 
+    algorithm == "nysiis_standard"     ~ "ABE NYSIIS", 
+    algorithm == "mlp"                 ~ "IPUMS MLP"
+  )) %>% 
+  mutate(type = case_when(
+    algorithm == "exact_conservative"  ~ "Conservative variant",
+    algorithm == "exact_standard"      ~ "Standard variant", 
+    algorithm == "nysiis_conservative" ~ "Conservative variant", 
+    algorithm == "nysiis_standard"     ~ "Standard variant", 
+    algorithm == "mlp"                 ~ "IPUMS MLP"
+  )) %>% 
+  ggplot(aes(x = reorder(algorithm_cat, rate), color = type, shape = type, 
+             y = rate, ymin = rate_lo, ymax = rate_hi)) + 
+  geom_pointrange(fill = "white", size = 1, position = position_dodge2(0.2)) + 
+  theme_cowplot() + 
+  labs(x = "Algorithm",
+ y = "Upward Mobility \n (Bottom 20% → Top 20%)",
+       title = "Intragenerational Mobility: Bottom-to-Top") + 
+  scale_shape_manual(values = linkage_type_shapes, breaks = names(linkage_type_shapes)) + 
+  scale_color_manual(values = linkage_type_colors, breaks = names(linkage_type_colors)) +
+  annotate("text", x = 1.3, y = mean(q1_to_q10_raked$rate), 
+           label = "Mean", vjust = -1, color = "grey") +
+  theme(legend.position = "bottom", legend.title = element_blank(), legend.text = element_text(size = 11)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, .03)) + 
+  geom_hline(aes(yintercept = mean(rate)), color = "grey", linetype = "dashed")
+
+intragenerational_plot <- cowplot::plot_grid(rags_to_riches_intra, social_mobility_rank_rank, ncol = 1, labels = c("A", "C"))
+
+ggsave(plot = intragenerational_plot, filename = here("figures", "intragenerational_plot.png"), height = 10, width = 6)
+intragenerational_plot
+```
