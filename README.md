@@ -41,23 +41,9 @@ This repository includes code to replicate all figures in the paper. To replicat
 ------------
 
 
-Most inputs are restricted-access microdata and cannot be redistributed. The scripts expect the following files under `data/` at the root level of this repository (alongside the `code/` folder):
+The analyses use restricted-access microdata that cannot be redistributed: the IPUMS complete-count 1920 and 1940 censuses, the IPUMS Multigenerational Longitudinal Panel and Census Linking Project crosswalks, and CenSoc-Numident and BUNMD mortality files. Researchers with access to these sources should place them in a `data/` folder at the root level of this repository (alongside the `code/` folder); the paths each script reads are defined at the top of that script.
 
-| Path | Contents | Source |
-|---|---|---|
-| `data/ipums/1920/P.tsv`, `H.tsv` | 1920 complete-count census, person and household files | [IPUMS USA](https://usa.ipums.org/) full count (restricted) |
-| `data/ipums/1940/P.tsv`, `H.tsv` | 1940 complete-count census | [IPUMS USA](https://usa.ipums.org/) full count (restricted) |
-| `data/crosswalks/mlp_census_crosswalk_v2_0.csv` | IPUMS Multigenerational Longitudinal Panel, 1920 to 1940 links | [IPUMS MLP](https://usa.ipums.org/usa/mlp/mlp.shtml) |
-| `data/crosswalks/clp_1920_1940_xwalk/crosswalk_1920_1940.csv` | ABE 1920 to 1940 links (NYSIIS and Exact; Standard and Conservative) | [Census Linking Project](https://censuslinkingproject.org/) |
-| `data/censoc_numident_w_initials.csv` | CenSoc-Numident v3 with 1940 census covariates, middle initials from both sources, and ABE link flags | [CenSoc](https://censoc.berkeley.edu/); middle initials added by the authors |
-| `data/occ1950_mc_xwalk_70.csv` | OCC1950 to microclass crosswalk | provided by the authors |
-| `data/ipums_data_occ_rank.csv` | Percentile rank of occupation classes by census year | constructed by the authors from IPUMS complete-count data |
-| `data/fastlink/raw/census_1940.csv`, `bunmd_v2.csv`, `bunmd_clean_names_v1.csv` | Inputs to the FastLink linkage | IPUMS; [CenSoc BUNMD](https://censoc.berkeley.edu/) |
-| `data/fastlink/source/` | Name-cleaning helpers (`clean-names.R`, nickname and title lists) | Census Linking Project |
-| `data/wos/full_1.xls`, `full_2.xls`, `full_3.xls` | Web of Science exports for Figure 1 | Web of Science, search described in the appendix |
-| `data/derived/` | Intermediate files written by scripts `01` and `12` | built by the scripts |
-
-The `out/` folder holds every estimate shown in the figures, with and without raking weights (`rake_estimates_*.csv`), together with weight diagnostics (`rake_weight_summary_*.csv`, `rake_balance_*.csv`), so the figures can be regenerated without rerunning the notebooks.
+The `out/` folder holds every estimate shown in the figures, with and without raking weights, together with weight diagnostics, so the figures can be regenerated without rerunning the notebooks.
 
 
 ### Code
