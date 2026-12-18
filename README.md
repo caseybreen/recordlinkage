@@ -1,12 +1,12 @@
-## Record Linkage Error and Inference in Population Research
+## Record Linkage Error and Inference with Linked Data
 
 [![Generic badge](https://img.shields.io/badge/R-4.5.1-orange.svg)](https://cran.r-project.org/bin/macosx/)
-[![Generic badge](https://img.shields.io/badge/linkinfer-1.0.0-blue.svg)](https://github.com/caseybreen/linkinfer)
+[![Generic badge](https://img.shields.io/badge/linkinfer-1.0.0-blue.svg)]()
 [![Generic badge](https://img.shields.io/badge/License-GNU-<green>.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 [![Generic badge](https://img.shields.io/badge/Maintained-Yes-red.svg)]()
 
 
-This repository contains code and materials to replicate the paper "Record Linkage Error and Inference in Population Research" by Casey F. Breen and Won-tak Joo.
+This repository contains code and materials to replicate the paper "Record Linkage Error and Inference with Linked Data". Author information has been removed for peer review.
 
 
 **Abstract**: The explosion in digitization of large-scale administrative data and advances in record linkage have opened up new possibilities for studying core topics in population research, including social mobility, early-life determinants of longevity, and shifts in ethnoracial identity. Much attention has been paid to improving record linkage algorithms, but methodological guidance for researchers analyzing linked data is limited. We propose a general framework to explain how different types of linkage errors, false matches and missed matches, impact inference with linked data and introduce a bias-correction method. We then conduct three empirical case studies on canonical topics in population research: social mobility, the education-longevity gradient, and shifts in ethnoracial identification. These case studies demonstrate the settings in which linkage errors do and do not meaningfully impact substantive research findings. We conclude with practical recommendations for researchers performing inference with linked data and provide an accompanying R package implementing the methods introduced in this paper.
@@ -17,10 +17,10 @@ This repository contains code and materials to replicate the paper "Record Linka
 ------------
 
 
-The methods introduced in the paper (raking weights for missed matches and the validation-variable adjustment for false matches) are implemented in the R package [linkinfer](https://github.com/caseybreen/linkinfer):
+The methods introduced in the paper (raking weights for missed matches and the validation-variable adjustment for false matches) are implemented in the R package `linkinfer` (version 1.0.0). The package source is withheld during peer review and will be released publicly with the paper. Install it from the source tarball supplied with the submission:
 
 ```
-remotes::install_github("caseybreen/linkinfer")
+install.packages("linkinfer_1.0.0.tar.gz", repos = NULL, type = "source")
 ```
 
 
@@ -81,8 +81,7 @@ Figures 2, 3, and 8 of the paper (`fig2_linkage_diagram.png`, `fig3_dag_fig.png`
 
 ### Authors
 
-- [Casey F. Breen](https://caseybreen.com)
-- Won-tak Joo
+Author information has been removed for peer review.
 
 
 ## Replication
@@ -94,7 +93,7 @@ All analyses were originally conducted using R version 4.5.1 and the package ver
 
 ## Acknowledgements
 
-Both authors contributed equally to this work. For helpful conversations and discussions, we thank Dennis Feehan, Joshua R. Goldstein, the members of the CenSoc working group, Sam Hwang, Chalem Bolton, and attendees at the Population Association of America 2024 Session "Linked Data" and 2024 Social Science History Association Session "New Developments in Linked Data Infrastructure."
+Removed for peer review.
 
 
 ## Session info:

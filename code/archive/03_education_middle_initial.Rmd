@@ -1,6 +1,6 @@
 ---
 title: "Education with middle initial"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: The code here produces an education-longevity middle initial validation analysis used for case study 2.

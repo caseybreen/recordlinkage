@@ -8,11 +8,13 @@ pacman::p_load(
   vroom
 )
 
-## linkinfer (Breen and Joo) implements the raking and false-match adjustment.
-## Install from GitHub on first use; version >= 1.0.0 is required.
+## linkinfer implements the raking and false-match adjustment (version >= 1.0.0).
+## The package source is withheld during peer review; install it from the
+## tarball supplied with the submission, e.g.
+##   install.packages("linkinfer_1.0.0.tar.gz", repos = NULL, type = "source")
 if (!requireNamespace("linkinfer", quietly = TRUE) ||
     packageVersion("linkinfer") < "1.0.0") {
-  remotes::install_github("caseybreen/linkinfer")
+  stop("Install the linkinfer package (>= 1.0.0) before running these scripts; see README.")
 }
 library(linkinfer)
 
@@ -103,8 +105,8 @@ get_first_letter_lower <- function(x) {
 ## ---------------------------------------------------------------------------
 ## Weighting variables for missed-match raking weights
 ##
-## Mirrors the weighting variables in Breen (2024, Demography), homeownership
-## paper: education level, urban/rural, race, SEI, marital status, region,
+## Mirrors the weighting variables of a prior homeownership-longevity paper
+## (citation withheld for review): education level, urban/rural, race, SEI, marital status, region,
 ## homeownership. 1920 has no EDUC, so literacy stands in. For 1920 sons,
 ## SEI and literacy are the co-resident father's.
 ## ---------------------------------------------------------------------------
@@ -189,7 +191,7 @@ weighted_prop <- function(y, w) {
 ##
 ## Thin wrapper around linkinfer::weight_rake(). The linked records are raked
 ## (iterative proportional fitting) to the population marginal distributions
-## of the weighting variables, as in Breen (2024). The wrapper only selects
+## of the weighting variables, as in that paper. The wrapper only selects
 ## the linked rows from the population file by id and keeps those ids beside
 ## the weights so they can be joined back onto the analysis file.
 ##

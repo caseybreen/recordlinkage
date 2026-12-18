@@ -10,8 +10,8 @@
 # aged 20-30, born 1910-1920, born in one of the states that entered the
 # fastlink linkage (the blocking variable), from
 # data/derived/population_1940_men_1899_1921.csv
-# (built by 01_build_population_files.R). Raking variables follow the homeownership
-# paper (Breen 2024) minus race, which is constant here.
+# (built by 01_build_population_files.R). Raking variables follow the homeownership-longevity
+# paper (citation withheld for review) minus race, which is constant here.
 #
 # Output: data/derived/fastlink_passing_raked.csv
 #########################################################################

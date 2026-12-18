@@ -1,6 +1,6 @@
 ---
 title: "Run all scripts"
-author: Casey Breen and Won-tak Joo
+author: Anonymized for peer review
 ---
 
 ## Summary

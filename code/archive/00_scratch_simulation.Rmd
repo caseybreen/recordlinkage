@@ -1,6 +1,6 @@
 ---
 title: "Scratch Code for Simulations"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: Run some record linkage simulations

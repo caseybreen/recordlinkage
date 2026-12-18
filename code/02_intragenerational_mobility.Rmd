@@ -1,6 +1,6 @@
 ---
 title: "Intragenerational Mobility"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: Investigate how choice of record linkage algorithm affects research results 
@@ -160,7 +160,7 @@ q1_to_q10
 
 Population: men aged 25 in the 1920 complete count (built once by
 `01_build_population_files.R`). The linked sample is raked to the population
-margins of the weighting variables of the homeownership paper (Breen 2024):
+margins of the weighting variables of the homeownership-longevity paper (citation withheld for review):
 education, urban/rural, race, SEI, marital status, region, homeownership.
 1920 has no education variable, so literacy stands in, and nativity is added.
 Weights are raked separately for every linkage variant because each defines

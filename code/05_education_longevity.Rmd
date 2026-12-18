@@ -1,11 +1,11 @@
 ---
 title: "Education with middle initial (linkinfer-adjusted)"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: Reproduces the education-longevity middle initial validation analysis
 from `archive/03_education_middle_initial.Rmd`, and additionally applies the
-`linkinfer::adjust_estimate()` false-match correction (Breen and Joo 2026) to
+`linkinfer::adjust_estimate()` false-match correction described in the paper to
 the pooled ("standard") sample, using middle-initial agreement as the
 validation variable.
 

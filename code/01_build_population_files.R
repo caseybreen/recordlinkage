@@ -3,10 +3,10 @@
 #
 # Reads the 1920 and 1940 complete-count census files once and writes
 # the "population" extracts that each case study needs to model the
-# probability that a record is linked (Breen and Joo 2026, Eq. 2).
+# probability that a record is linked (Eq. 2 of the paper).
 #
-# Covariates follow the weighting variables used in Breen (2024,
-# Demography; homeownership_longevity/code/09_construct_weights.Rmd):
+# Covariates follow the weighting variables used in a prior homeownership-longevity
+# study (citation withheld for review):
 # education, urban/rural, race, SEI, marital status, region, homeownership.
 # 1920 has no EDUC, so literacy stands in for education there.
 #

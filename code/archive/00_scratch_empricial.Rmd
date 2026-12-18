@@ -1,6 +1,6 @@
 ---
 title: "Record Linkage Analysis"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: Investigate how choice of record linkage algorithm affects research results 

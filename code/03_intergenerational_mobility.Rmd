@@ -1,6 +1,6 @@
 ---
 title: "Intergenerational mobility"
-author: Casey Breen
+author: Anonymized for peer review
 ---
 
 Summary: Investigate how choice of record linkage algorithm affects research results 
